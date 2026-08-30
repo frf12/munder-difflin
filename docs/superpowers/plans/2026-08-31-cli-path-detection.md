@@ -18,7 +18,7 @@
 - Modify: `src/main/shellEnv.ts`
 - Modify: `src/main/pty.ts`
 
-- [ ] **Step 1: Write the failing resolver tests**
+- [x] **Step 1: Write the failing resolver tests**
 
 Create `test/shell-env-path.test.cjs` with temporary executable files and these assertions:
 
@@ -78,7 +78,7 @@ test('returns null for a missing or unsafe command', (t) => {
 });
 ```
 
-- [ ] **Step 2: Run the new test and verify RED**
+- [x] **Step 2: Run the new test and verify RED**
 
 Run:
 
@@ -88,7 +88,7 @@ PATH="/opt/homebrew/opt/node@22/bin:$PATH" node --test test/shell-env-path.test.
 
 Expected: FAIL because `resolveExecutableOnPath` is not exported/implemented.
 
-- [ ] **Step 3: Implement the minimal shared resolver**
+- [x] **Step 3: Implement the minimal shared resolver**
 
 In `src/main/shellEnv.ts`, import `accessSync`, `constants`, and `statSync` from `node:fs`, plus `delimiter` and `join` from `node:path`. Add:
 
@@ -122,11 +122,11 @@ const pathHit = resolveExecutableOnPath(command, userShellPath());
 if (pathHit) return { path: pathHit, found: true };
 ```
 
-- [ ] **Step 4: Update the resolver wiring regression assertion**
+- [x] **Step 4: Update the resolver wiring regression assertion**
 
 In `test/command-name-validation.test.cjs`, change the PTY source assertion to require the safety guard before `resolveExecutableOnPath(command, userShellPath())`, and assert that `pty.ts` no longer contains `captureFromLoginShell(\`which ${command}\`)`.
 
-- [ ] **Step 5: Run focused tests and verify GREEN**
+- [x] **Step 5: Run focused tests and verify GREEN**
 
 Run:
 
@@ -136,7 +136,7 @@ PATH="/opt/homebrew/opt/node@22/bin:$PATH" node --test test/shell-env-path.test.
 
 Expected: all tests pass with zero failures.
 
-- [ ] **Step 6: Commit the resolver fix**
+- [x] **Step 6: Commit the resolver fix**
 
 ```bash
 git add test/shell-env-path.test.cjs test/command-name-validation.test.cjs src/main/shellEnv.ts src/main/pty.ts
@@ -148,7 +148,7 @@ git commit -m "fix: resolve aliased CLIs from login PATH"
 **Files:**
 - Modify: `docs/superpowers/plans/2026-08-31-cli-path-detection.md` only to check completed steps
 
-- [ ] **Step 1: Verify the actual Codex path through the production resolver**
+- [x] **Step 1: Verify the actual Codex path through the production resolver**
 
 Run:
 
@@ -158,7 +158,7 @@ PATH="/opt/homebrew/opt/node@22/bin:$PATH" node -e "const load=require('./test/l
 
 Expected: `/Users/rongfneg.frf/.npm-global/bin/codex` and exit code 0 while `.zshrc` still contains the alias.
 
-- [ ] **Step 2: Run typechecking**
+- [x] **Step 2: Run typechecking**
 
 ```bash
 PATH="/opt/homebrew/opt/node@22/bin:$PATH" npm run typecheck
@@ -166,7 +166,7 @@ PATH="/opt/homebrew/opt/node@22/bin:$PATH" npm run typecheck
 
 Expected: exit code 0.
 
-- [ ] **Step 3: Run the complete focused test suite**
+- [x] **Step 3: Run the complete focused test suite**
 
 ```bash
 PATH="/opt/homebrew/opt/node@22/bin:$PATH" npm run test:focused
@@ -174,7 +174,7 @@ PATH="/opt/homebrew/opt/node@22/bin:$PATH" npm run test:focused
 
 Expected: zero failed tests.
 
-- [ ] **Step 4: Start the development app and verify its visible state**
+- [x] **Step 4: Start the development app and verify its visible state**
 
 ```bash
 PATH="/opt/homebrew/opt/node@22/bin:$PATH" npm run dev
@@ -182,7 +182,7 @@ PATH="/opt/homebrew/opt/node@22/bin:$PATH" npm run dev
 
 Expected: renderer responds at `http://127.0.0.1:5173`, the Electron window is visible, and the onboarding engine picker labels Codex `INSTALLED` rather than `INSTALLS ON FIRST RUN`.
 
-- [ ] **Step 5: Commit the completed plan record**
+- [x] **Step 5: Commit the completed plan record**
 
 ```bash
 git add docs/superpowers/plans/2026-08-31-cli-path-detection.md
