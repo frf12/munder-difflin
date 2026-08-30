@@ -5,12 +5,11 @@
  *
  * The engine `command` on a spawn request is untrusted input (orchestrator LLM
  * output, or anything that can write HIVE_ROOT/spawn-requests). Its first token
- * becomes the executable NAME, and a resolver may interpolate that name into a
- * shell PATH lookup (`$SHELL -ilc "… which <it> …"` on POSIX, `where <it>` on
- * Windows). So only a PLAIN command name is resolved; anything else is refused.
+ * becomes the executable NAME. So only a PLAIN command name is resolved;
+ * anything else is refused.
  *
  * The predicate is `isSafeCommandName`, applied at three sites:
- *   1. resolveCommand (shellEnv.ts) — refuses to hand a non-plain name to which;
+ *   1. resolveCommand (shellEnv.ts) — refuses to resolve a non-plain name;
  *   2. resolveCommandUncached (pty.ts) — the same, and drops shell:true on `where`;
  *   3. the spawn-request intake (index.ts) — refuses a bin that is neither a plain
  *      name nor an absolute path, before any resolution.
@@ -103,16 +102,17 @@ test('resolveCommand returns a non-plain name unchanged — it never reaches the
   }
 });
 
-test('pty.ts resolver validates before which/where', () => {
+test('pty.ts resolver validates before PATH/where resolution', () => {
   const src = readSrc('src/main/pty.ts');
   // The guard must sit in resolveCommandUncached and precede the spawnSync('where')
-  // and the captureFromLoginShell(`which …`) calls, and `where` must not run under
+  // and resolveExecutableOnPath calls, and `where` must not run under
   // a shell (which would re-parse the argument).
   assert.match(src, /if \(!isSafeCommandName\(command\)\) return \{ path: command, found: false \};/);
   assert.doesNotMatch(src, /spawnSync\('where', \[command\], \{ encoding: 'utf8', timeout: 3000, shell: true \}\)/);
   const guardAt = src.indexOf('if (!isSafeCommandName(command)) return { path: command, found: false };');
-  const whichAt = src.indexOf('captureFromLoginShell(`which ${command}`)');
-  assert.ok(guardAt > 0 && whichAt > guardAt, 'the guard must precede the `which` interpolation');
+  const pathLookupAt = src.indexOf('resolveExecutableOnPath(command, userShellPath())');
+  assert.ok(guardAt > 0 && pathLookupAt > guardAt, 'the guard must precede PATH resolution');
+  assert.doesNotMatch(src, /captureFromLoginShell\(`which \$\{command\}`\)/);
 });
 
 test('index.ts validates the bin at the spawn-request intake', () => {

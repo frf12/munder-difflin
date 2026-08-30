@@ -1,5 +1,6 @@
-import { existsSync } from 'node:fs';
+import { accessSync, constants, existsSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { delimiter, join } from 'node:path';
 
 // These helpers mirror the resolution logic in pty.ts. They exist separately so
 // headless child processes can launch `claude` with the same PATH the user's
@@ -73,14 +74,29 @@ export function userShellPath(): string {
 /** Resolve a bare command (e.g. 'claude') against the user's PATH + common
  *  install locations. Returns the input unchanged if it already looks like a path. */
 /** A plain executable name — the only shape we resolve against the user's PATH.
- *  A resolver may interpolate this token into a shell (`$SHELL -ilc "… which
- *  <it> …"`), so it is constrained to characters that are unambiguously part of
- *  a binary name (`[A-Za-z0-9._+-]`); anything else is not a command name and is
- *  refused rather than resolved. Callers early-return real paths (containing `/`
- *  or `\`) before this, so the only input that reaches a resolver is meant to be
- *  a bare binary name. */
+ *  It is constrained to characters that are unambiguously part of a binary name
+ *  (`[A-Za-z0-9._+-]`); anything else is refused rather than resolved. Callers
+ *  early-return real paths (containing `/` or `\`) before this, so the only input
+ *  that reaches a resolver is meant to be a bare binary name. */
 export function isSafeCommandName(command: string): boolean {
   return /^[A-Za-z0-9._+-]+$/.test(command);
+}
+
+/** Find a real executable on PATH without asking the interactive shell to
+ *  resolve the command name. Shell aliases can shadow commands such as `codex`
+ *  and make `which` return alias text instead of an executable path. */
+export function resolveExecutableOnPath(command: string, pathValue: string): string | null {
+  if (!isSafeCommandName(command) || !pathValue) return null;
+  for (const dir of pathValue.split(delimiter)) {
+    if (!dir) continue;
+    const candidate = join(dir, command);
+    try {
+      if (!statSync(candidate).isFile()) continue;
+      accessSync(candidate, constants.X_OK);
+      return candidate;
+    } catch { /* missing or not executable */ }
+  }
+  return null;
 }
 
 export function resolveCommand(command: string): string {
@@ -111,11 +127,8 @@ export function resolveCommand(command: string): string {
     for (const c of winCandidates) if (existsSync(c)) return c;
     return command;
   }
-  const which = captureFromLoginShell(`which ${command}`);
-  if (which) {
-    const path = which.trim().split('\n').map((l) => l.trim()).filter(Boolean).pop();
-    if (path && existsSync(path)) return path;
-  }
+  const pathHit = resolveExecutableOnPath(command, userShellPath());
+  if (pathHit) return pathHit;
   const candidates = [
     `/opt/homebrew/bin/${command}`,
     `/usr/local/bin/${command}`,

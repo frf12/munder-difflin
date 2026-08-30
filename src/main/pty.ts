@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { ensureKilled, hardKillTree } from './procKill';
 import { expandTilde } from './fs';
 import { buildPtyEnv } from './ptyEnv';
-import { captureFromLoginShell, isSafeCommandName, userShellPath } from './shellEnv';
+import { isSafeCommandName, resolveExecutableOnPath, userShellPath } from './shellEnv';
 
 /** APPEND the hive's bundled-node dir (`<HIVE_ROOT>/bin/runtime`, which holds a
  *  shim literally named `node`) to a child's PATH.
@@ -452,13 +452,10 @@ export class PtyManager {
       // Last resort — let node-pty try; will fail with ENOENT if missing.
       return { path: command, found: false };
     }
-    // macOS / Linux — `which` against an interactive shell so we pick up nvm/asdf/brew paths.
-    // Fenced capture (shellEnv): rc-file chatter can't poison the which output.
-    const which = captureFromLoginShell(`which ${command}`);
-    if (which) {
-      const path = which.trim().split('\n').map((l) => l.trim()).filter(Boolean).pop();
-      if (path && existsSync(path)) return { path, found: true };
-    }
+    // macOS / Linux — scan the interactive shell's PATH directly. Asking the
+    // shell to `which` the name can return alias text instead of an executable.
+    const pathHit = resolveExecutableOnPath(command, userShellPath());
+    if (pathHit) return { path: pathHit, found: true };
     // Common explicit locations
     const candidates = [
       `/opt/homebrew/bin/${command}`,
